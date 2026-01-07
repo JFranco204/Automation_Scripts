@@ -30,8 +30,19 @@ DB_NAME="AQUI_VA_TU_BASE_DE_DATOS"
 # CONFIGURACIÓN GENERAL
 #############################################
 
-# ID o código del perfil administrador (excluido)
-ADMIN_PERFIL="AQUI_VA_ID_ADMIN"
+# IDs de perfiles que NO deben ser afectados
+ADMIN_PERFILES=(
+  "ID_ADMIN_1"
+  "ID_ADMIN_2"
+)
 
 # Ruta donde se guardarán los logs
 LOG_DIR="/ruta/a/tus/logs"
+
+# FORMULARIOS
+#############################################
+
+FORMULARIOS_CODIGO=(
+  "FORM001"
+  "FORM002"
+)
