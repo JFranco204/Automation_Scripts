@@ -1,0 +1,27 @@
+
+# Configuración sensible
+*.env
+.env
+.env.*
+config.local.sh
+config.local.env
+
+# Logs
+*.log
+logs/
+log/
+
+# Temporales y backups
+*.tmp
+*.bak
+*~
+*.swp
+
+# IDEs
+.vscode/
+.idea/
+*.code-workspace
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
