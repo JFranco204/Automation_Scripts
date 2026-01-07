@@ -1,47 +1,71 @@
 #!/bin/bash
 set -e
 
-# RESOLVER RUTA RAIZ DEL REPO
+##################################################
+# revoke-permissions.sh
+# -----------------------------------------------
+# Script GLOBAL de ejemplo (open source)
+# Revoca permisos de edición sobre formularios
+# usando identificadores internos (DK)
+##################################################
+
+# =============================================
+# RESOLVER RUTAS DEL REPOSITORIO
+# =============================================
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
-# CARGAR CONFIGURACION GLOBAL
+# =============================================
+# CARGAR CONFIGURACIÓN
+# =============================================
 
 CONFIG_FILE="$ROOT_DIR/config/config.local.sh"
 
 if [ ! -f "$CONFIG_FILE" ]; then
-  echo "❌ No se encontrO config.local.sh en /config"
+  echo "❌ No se encontró config.local.sh en /config"
+  echo "👉 Copia config.example.sh y renómbralo"
   exit 1
 fi
 
 source "$CONFIG_FILE"
 
-# VALIDACIONES BASICAS
+# =============================================
+# PREPARACIÓN DE LOGS
+# =============================================
 
 mkdir -p "$LOG_DIR"
-
 LOG_FILE="${LOG_DIR}/revocacion_permisos_$(date +%Y%m%d_%H%M%S).log"
 
-# INICIO DEL PROCESO
+ADMIN_PERFILES_SQL=$(printf "%s," "${ADMIN_PERFILES[@]}")
+ADMIN_PERFILES_SQL=${ADMIN_PERFILES_SQL%,}
+
+# =============================================
+# INICIO DE PROCESO
+# =============================================
 
 echo "===================================" >> "$LOG_FILE"
 echo "Inicio proceso: $(date)" >> "$LOG_FILE"
-echo "Formularios (cOdigo): ${FORMULARIOS_CODIGO[*]}" >> "$LOG_FILE"
+echo "Formularios (código): ${FORMULARIOS_CODIGO[*]}" >> "$LOG_FILE"
 echo "===================================" >> "$LOG_FILE"
 
-# CONSTRUCCION DE LISTA SQL
+# =============================================
+# FORMULARIOS → SQL
+# =============================================
 
 FORMULARIOS_SQL=$(printf "'%s'," "${FORMULARIOS_CODIGO[@]}")
 FORMULARIOS_SQL=${FORMULARIOS_SQL%,}
 
-# OBTENER IDs DE FORMULARIOS
+# =============================================
+# OBTENER IDs INTERNOS (DK) DE FORMULARIOS
+# TABLA FICTICIA: app_forms
+# =============================================
 
 DK_FORMULARIOS=$(mysql -h "$DB_HOST" -u "$DB_USER" -p"$DB_PASS" "$DB_NAME" -N -e "
-SELECT id_formulario
-FROM tabla_formularios
-WHERE codigo IN (${FORMULARIOS_SQL})
-AND estado <> 'ELIMINADO';
+SELECT internal_id
+FROM app_forms
+WHERE form_code IN (${FORMULARIOS_SQL})
+AND status <> 'DELETED';
 ")
 
 if [ -z "$DK_FORMULARIOS" ]; then
@@ -50,39 +74,60 @@ if [ -z "$DK_FORMULARIOS" ]; then
 fi
 
 IFS=$'\n' read -r -d '' -a FORMULARIOS_DK <<< "$DK_FORMULARIOS"
+
 FORMULARIOS_DK_SQL=$(printf "%s," "${FORMULARIOS_DK[@]}")
 FORMULARIOS_DK_SQL=${FORMULARIOS_DK_SQL%,}
 
-# VALIDACION PREVIA
+echo "Formularios internos: ${FORMULARIOS_DK[*]}" >> "$LOG_FILE"
+
+# =============================================
+# VALIDACIÓN DE REGISTROS A AFECTAR
+# TABLAS FICTICIAS:
+# - app_profiles
+# - app_form_permissions
+# =============================================
 
 mysql -h "$DB_HOST" -u "$DB_USER" -p"$DB_PASS" "$DB_NAME" <<EOF >> "$LOG_FILE"
 SELECT DISTINCT
-  p.id_perfil,
-  p.nombre_perfil,
-  f.nombre_formulario,
-  pf.editar,
-  pf.adicionar,
-  pf.eliminar
-FROM perfiles p
-JOIN perfil_formulario pf ON pf.perfil_id = p.id_perfil
-JOIN formularios f ON f.id_formulario = pf.formulario_id
+  p.profile_id,
+  p.profile_name,
+  f.form_name,
+  perm.can_edit,
+  perm.can_create,
+  perm.can_delete
+FROM app_profiles p
+JOIN app_form_permissions perm ON perm.profile_id = p.profile_id
+JOIN app_forms f ON f.internal_id = perm.form_id
 WHERE
-  f.id_formulario IN (${FORMULARIOS_DK_SQL})
-  AND p.id_perfil <> ${ADMIN_PERFIL};
+  f.internal_id IN (${FORMULARIOS_DK_SQL})
+  AND p.profile_id NOT IN (${ADMIN_PERFILES_SQL})
+  AND (
+    perm.can_edit = 'YES'
+    OR perm.can_create = 'YES'
+    OR perm.can_delete = 'YES'
+  );
 EOF
 
-# ACTUALIZACION
+# =============================================
+# ACTUALIZACIÓN DE PERMISOS
+# =============================================
 
 mysql -h "$DB_HOST" -u "$DB_USER" -p"$DB_PASS" "$DB_NAME" <<EOF >> "$LOG_FILE"
-UPDATE perfil_formulario pf
-JOIN formularios f ON f.id_formulario = pf.formulario_id
+UPDATE app_form_permissions perm
+JOIN app_forms f ON f.internal_id = perm.form_id
 SET
-  pf.editar = 'NO',
-  pf.adicionar = 'NO',
-  pf.eliminar = 'NO'
+  perm.can_edit   = 'NO',
+  perm.can_create = 'NO',
+  perm.can_delete = 'NO'
 WHERE
-  f.id_formulario IN (${FORMULARIOS_DK_SQL})
-  AND pf.perfil_id <> ${ADMIN_PERFIL};
+  f.internal_id IN (${FORMULARIOS_DK_SQL})
+  AND perm.profile_id NOT IN (${ADMIN_PERFILES_SQL})
+  AND (
+    perm.can_edit = 'YES'
+    OR perm.can_create = 'YES'
+    OR perm.can_delete = 'YES'
+  );
 EOF
 
-echo "✔ Proceso finalizado: $(date)" >> "$LOG_FILE"
+echo "✔ Proceso finalizado correctamente: $(date)" >> "$LOG_FILE"
+echo "===================================" >> "$LOG_FILE"
