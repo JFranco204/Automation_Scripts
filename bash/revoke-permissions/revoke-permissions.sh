@@ -5,7 +5,7 @@ set -e
 # revoke-permissions.sh
 # -----------------------------------------------
 # Script GLOBAL de ejemplo (open source)
-# Revoca permisos de edición sobre formularios
+# Revoca permisos de edicion sobre formularios
 # usando identificadores internos (DK)
 ##################################################
 
@@ -17,21 +17,21 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
 # =============================================
-# CARGAR CONFIGURACIÓN
+# CARGAR CONFIGURACION
 # =============================================
 
 CONFIG_FILE="$ROOT_DIR/config/config.local.sh"
 
 if [ ! -f "$CONFIG_FILE" ]; then
-  echo "❌ No se encontró config.local.sh en /config"
-  echo "👉 Copia config.example.sh y renómbralo"
+  echo "❌ No se encontro config.local.sh en /config"
+  echo "👉 Copia config.example.sh y renombralo"
   exit 1
 fi
 
 source "$CONFIG_FILE"
 
 # =============================================
-# PREPARACIÓN DE LOGS
+# PREPARACION DE LOGS
 # =============================================
 
 mkdir -p "$LOG_DIR"
@@ -46,7 +46,7 @@ ADMIN_PERFILES_SQL=${ADMIN_PERFILES_SQL%,}
 
 echo "===================================" >> "$LOG_FILE"
 echo "Inicio proceso: $(date)" >> "$LOG_FILE"
-echo "Formularios (código): ${FORMULARIOS_CODIGO[*]}" >> "$LOG_FILE"
+echo "Formularios (codigo): ${FORMULARIOS_CODIGO[*]}" >> "$LOG_FILE"
 echo "===================================" >> "$LOG_FILE"
 
 # =============================================
@@ -81,7 +81,7 @@ FORMULARIOS_DK_SQL=${FORMULARIOS_DK_SQL%,}
 echo "Formularios internos: ${FORMULARIOS_DK[*]}" >> "$LOG_FILE"
 
 # =============================================
-# VALIDACIÓN DE REGISTROS A AFECTAR
+# VALIDACION DE REGISTROS A AFECTAR
 # TABLAS FICTICIAS:
 # - app_profiles
 # - app_form_permissions
@@ -109,7 +109,7 @@ WHERE
 EOF
 
 # =============================================
-# ACTUALIZACIÓN DE PERMISOS
+# ACTUALIZACION DE PERMISOS
 # =============================================
 
 mysql -h "$DB_HOST" -u "$DB_USER" -p"$DB_PASS" "$DB_NAME" <<EOF >> "$LOG_FILE"
